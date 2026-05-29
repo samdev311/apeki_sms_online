@@ -4,17 +4,18 @@ const db = require('../config/db');
 
 // 1. CREATE EXAMINATION (Ivuguruye: Ikura teacher_id muri token)
 exports.createExam = async (req, res) => {
-    const { course_id, title, duration } = req.body; // duration in minutes
-    const teacher_id = req.user.teacher_id; // <-- Bivuye muli middleware (JWT token check)
+    const { course_id, title, duration_minutes, duration } = req.body;
+    const minutes = duration_minutes ?? duration;
+    const created_by = req.user.role === 'teacher' ? req.user.teacher_id : null;
 
-    if (!teacher_id) {
-        return res.status(403).json({ message: 'Forbidden: Only registered teachers can create exams!' });
+    if (req.user.role === 'teacher' && !created_by) {
+        return res.status(403).json({ message: 'Forbidden: Teacher profile not found!' });
     }
 
     try {
         const [result] = await db.query(
-            'INSERT INTO examinations (course_id, title, duration, created_by) VALUES (?, ?, ?, ?)',
-            [course_id, title, duration, teacher_id]
+            'INSERT INTO examinations (course_id, title, duration_minutes, created_by) VALUES (?, ?, ?, ?)',
+            [course_id, title, minutes, created_by]
         );
         res.status(201).json({ message: 'Examination created successfully!', examId: result.insertId });
     } catch (error) {
@@ -40,7 +41,7 @@ exports.addQuestion = async (req, res) => {
 exports.getExams = async (req, res) => {
     try {
         const [exams] = await db.query(`
-            SELECT e.exam_id, e.title, e.duration, c.course_name 
+            SELECT e.exam_id, e.title, e.duration_minutes, c.course_name 
             FROM examinations e 
             JOIN courses c ON e.course_id = c.course_id
         `);
@@ -120,5 +121,18 @@ exports.submitExam = async (req, res) => {
 
     } catch (error) {
         res.status(500).json({ message: 'Submission failed', error: error.message });
+    }
+};
+
+exports.deleteExam = async (req, res) => {
+    const { id } = req.params;
+    try {
+        const [result] = await db.query('DELETE FROM examinations WHERE exam_id = ?', [id]);
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: 'Examination not found!' });
+        }
+        res.status(200).json({ message: 'Examination deleted successfully!' });
+    } catch (error) {
+        res.status(500).json({ message: 'Error deleting exam', error: error.message });
     }
 };

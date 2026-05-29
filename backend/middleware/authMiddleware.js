@@ -10,7 +10,7 @@ const verifyToken = async (req, res, next) => {
     }
 
     try {
-        const verified = jwt.verify(token, process.env.JWT_SECRET);
+        const verified = jwt.verify(token, process.env.JWT_SECRET || 'apeki_tumba_dev_secret');
         req.user = verified; // Muri token harimo: user_id na role
 
         // Nshya: Niba ari umunyeshuri cyangwa mwarimu, dushake ID ye muri table ye

@@ -5,13 +5,11 @@ const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
 
 router.use(verifyToken);
 
-// Teacher/Admin setup
-router.post('/create', authorizeRoles('teacher', 'admin'), examController.createExam);
-router.post('/add-question', authorizeRoles('teacher', 'admin'), examController.addQuestion);
 router.get('/', authorizeRoles('admin', 'teacher', 'student'), examController.getExams);
-
-// Student interface
-router.get('/:examId/questions', authorizeRoles('student'), examController.getExamQuestionsForStudent);
+router.post('/', authorizeRoles('admin', 'teacher'), examController.createExam);
+router.delete('/:id', authorizeRoles('admin', 'teacher'), examController.deleteExam);
+router.post('/questions', authorizeRoles('admin', 'teacher'), examController.addQuestion);
+router.get('/:examId/questions', authorizeRoles('admin', 'teacher', 'student'), examController.getExamQuestionsForStudent);
 router.post('/submit', authorizeRoles('student'), examController.submitExam);
 
 module.exports = router;

@@ -18,7 +18,7 @@ exports.addCourse = async (req, res) => {
 exports.getAllCourses = async (req, res) => {
     try {
         const [courses] = await db.query(`
-            SELECT c.course_id, c.course_code, c.course_name, u.name AS teacher_name 
+            SELECT c.course_id, c.course_code, c.course_name, c.teacher_id, u.name AS teacher_name 
             FROM courses c
             LEFT JOIN teachers t ON c.teacher_id = t.teacher_id
             LEFT JOIN users u ON t.user_id = u.user_id

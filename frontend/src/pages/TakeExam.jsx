@@ -1,72 +1,159 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import api from '../api/client';
+import AppSidebar from '../components/AppSidebar';
 
 const TakeExam = () => {
-    const navigate = useNavigate();
-    const [score, setScore] = useState(null);
-    const [answers, setAnswers] = useState({ q1: '', q2: '' });
+    const [exams, setExams] = useState([]);
+    const [selectedExam, setSelectedExam] = useState(null);
+    const [questions, setQuestions] = useState([]);
+    const [answers, setAnswers] = useState({});
+    const [timeLeft, setTimeLeft] = useState(null);
+    const [result, setResult] = useState(null);
+    const [message, setMessage] = useState('');
+    const [loading, setLoading] = useState(false);
+    const submittingRef = useRef(false);
 
-    // Ibibazo by'urugero byanditse muri Sisitemu
-    const questions = [
-        { id: 'q1', text: '1. Ikoranabuhanga rya React.js rikoreshwa ku buhe buryo?', options: ['A) Backend development', 'B) Frontend/UI development', 'C) Database Administration', 'D) Operating Systems'], correct: 'B' },
-        { id: 'q2', text: '2. Ni iyihe paji ishinzwe kuyobora imihanda muri React router v6?', options: ['A) <BrowserRouter>', 'B) <Routes>', 'C) createBrowserRouter', 'D) Byose ni byo'], correct: 'C' }
-    ];
+    useEffect(() => {
+        api.get('/exams')
+            .then((res) => setExams(res.data))
+            .catch(() => setMessage('Could not load examinations.'));
+    }, []);
+
+    useEffect(() => {
+        if (timeLeft === null || result) return;
+        if (timeLeft <= 0) {
+            doSubmit();
+            return;
+        }
+        const t = setTimeout(() => setTimeLeft((s) => s - 1), 1000);
+        return () => clearTimeout(t);
+    }, [timeLeft, result]);
+
+    const startExam = async (exam) => {
+        setLoading(true);
+        setMessage('');
+        setResult(null);
+        setAnswers({});
+        try {
+            const { data } = await api.get(`/exams/${exam.exam_id}/questions`);
+            if (data.length === 0) {
+                setMessage('This exam has no questions yet.');
+                setLoading(false);
+                return;
+            }
+            setQuestions(data);
+            setSelectedExam(exam);
+            setTimeLeft(exam.duration_minutes * 60);
+        } catch {
+            setMessage('Failed to load questions.');
+        }
+        setLoading(false);
+    };
+
+    const doSubmit = async () => {
+        if (!selectedExam || submittingRef.current || result) return;
+        submittingRef.current = true;
+        const payload = {
+            exam_id: selectedExam.exam_id,
+            answers: questions.map((q) => ({
+                question_id: q.question_id,
+                selected_option: answers[q.question_id] || '',
+            })),
+        };
+        try {
+            const { data } = await api.post('/exams/submit', payload);
+            setResult({ score: data.score, grade: data.grade });
+            setSelectedExam(null);
+            setQuestions([]);
+            setTimeLeft(null);
+        } catch (err) {
+            setMessage(err.response?.data?.message || 'Submission failed.');
+            submittingRef.current = false;
+        }
+    };
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        let totalMarks = 0;
-        if (answers.q1 === questions[0].correct) totalMarks += 50;
-        if (answers.q2 === questions[1].correct) totalMarks += 50;
-        setScore(totalMarks);
+        if (window.confirm('Submit your answers now?')) doSubmit();
     };
 
-    return (
-        <div style={{ display: 'flex', minHeight: '100vh', fontFamily: 'Arial, sans-serif', backgroundColor: '#f3f4f6' }}>
-            {/* Sidebar y\'umunyeshuri */}
-            <div style={{ width: '260px', backgroundColor: '#1e3a8a', color: '#fff', padding: '25px 20px' }}>
-                <h3 style={{ textAlign: 'center', marginBottom: '5px' }}>APEKI TUMBA</h3>
-                <p style={{ textAlign: 'center', fontSize: '12px', color: '#93c5fd', marginTop: 0 }}>STUDENT PORTAL</p>
-                <ul style={{ listStyle: 'none', padding: 0, marginTop: '40px' }}>
-                    <li style={{ padding: '12px', cursor: 'pointer', backgroundColor: '#3b82f6', borderRadius: '4px' }}>✍️ Take Exam</li>
-                    <li onClick={() => navigate('/login')} style={{ padding: '12px', cursor: 'pointer', color: '#f87171', marginTop: '50px', fontWeight: 'bold' }}>🚪 Logout</li>
-                </ul>
-            </div>
+    const formatTime = (s) => {
+        const m = Math.floor(s / 60);
+        const sec = s % 60;
+        return `${m}:${sec.toString().padStart(2, '0')}`;
+    };
 
-            {/* Main Content */}
-            <div style={{ flex: 1, padding: '40px' }}>
-                <h2>✍️ Online Examination Room</h2>
-                <p style={{ color: '#6b7280', marginBottom: '30px' }}>Gira uruhare mu gukora ikizamini neza, amategeko n'amatora birakurikizwa.</p>
-
-                {score !== null ? (
-                    <div style={{ background: '#fff', padding: '40px', borderRadius: '8px', boxShadow: '0 4px 10px rgba(0,0,0,0.1)', textAlign: 'center' }}>
-                        <h1 style={{ color: '#10b981', fontSize: '48px', margin: 0 }}>{score}%</h1>
-                        <h2 style={{ color: '#1f2937', marginTop: '10px' }}>Ikizamini cyarangiye!</h2>
-                        <p style={{ color: '#6b7280' }}>Amanota yawe yahise abarwa muri Automatique kandi yoherejwe mu buyobozi bwa APEKI TUMBA TSS.</p>
-                        <span style={{ backgroundColor: score >= 50 ? '#d1fae5' : '#fee2e2', color: score >= 50 ? '#065f46' : '#b91c1c', padding: '6px 15px', borderRadius: '12px', fontWeight: 'bold' }}>
-                            {score >= 50 ? 'PASS (YABAYE NEZA)' : 'FAIL (SUBIRAMO)'}
-                        </span>
+    if (result) {
+        return (
+            <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f8fafc' }}>
+                <AppSidebar active="/take-exam" />
+                <div style={{ flex: 1, padding: '40px', textAlign: 'center' }}>
+                    <div style={{ background: '#fff', padding: '48px', borderRadius: '12px', maxWidth: '480px', margin: '40px auto' }}>
+                        <h1 style={{ color: '#10b981', fontSize: '48px', margin: 0 }}>{result.score}%</h1>
+                        <p style={{ fontSize: '20px', fontWeight: 'bold' }}>Grade: {result.grade}</p>
+                        <p style={{ color: '#64748b' }}>Your result has been saved.</p>
                     </div>
-                ) : (
-                    <form onSubmit={handleSubmit} style={{ background: '#fff', padding: '30px', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-                        <h3 style={{ borderBottom: '2px solid #f3f4f6', paddingBottom: '10px', color: '#1e3a8a' }}>Web Programming CAT 1</h3>
-                        
-                        {questions.map((q) => (
-                            <div key={q.id} style={{ marginBottom: '25px' }}>
-                                <p style={{ fontWeight: 'bold', color: '#374151', fontSize: '16px' }}>{q.text}</p>
-                                {q.options.map((opt) => (
-                                    <label key={opt} style={{ display: 'block', margin: '8px 0', cursor: 'pointer', color: '#4b5563' }}>
-                                        <input type="radio" name={q.id} value={opt.charAt(0)} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} required style={{ marginRight: '10px' }} />
-                                        {opt}
-                                    </label>
-                                ))}
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f8fafc', fontFamily: 'Segoe UI, sans-serif' }}>
+            <AppSidebar active="/take-exam" />
+            <div style={{ flex: 1, padding: '40px' }}>
+                <h2 style={{ marginTop: 0 }}>Online Examination</h2>
+                {message && <div style={{ background: '#fef2f2', color: '#b91c1c', padding: '12px', borderRadius: '8px', marginBottom: '16px' }}>{message}</div>}
+
+                {!selectedExam ? (
+                    <div style={{ background: '#fff', borderRadius: '12px', padding: '24px', border: '1px solid #e2e8f0' }}>
+                        <p style={{ color: '#64748b' }}>Select an examination to begin.</p>
+                        {exams.map((ex) => (
+                            <div key={ex.exam_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px', borderBottom: '1px solid #f1f5f9' }}>
+                                <div>
+                                    <strong>{ex.title}</strong>
+                                    <div style={{ fontSize: '13px', color: '#64748b' }}>{ex.course_name} · {ex.duration_minutes} minutes</div>
+                                </div>
+                                <button type="button" onClick={() => startExam(ex)} disabled={loading} style={btnStyle}>Start</button>
                             </div>
                         ))}
-                        <button type="submit" style={{ padding: '12px 30px', backgroundColor: '#1e3a8a', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '15px', marginTop: '10px' }}>Submit Examination</button>
+                    </div>
+                ) : (
+                    <form onSubmit={handleSubmit}>
+                        <div style={{ background: '#1e3a8a', color: '#fff', padding: '12px 20px', borderRadius: '8px', marginBottom: '20px', display: 'flex', justifyContent: 'space-between' }}>
+                            <span>{selectedExam.title}</span>
+                            <span>Time: {formatTime(timeLeft)}</span>
+                        </div>
+                        {questions.map((q, i) => (
+                            <div key={q.question_id} style={{ background: '#fff', padding: '20px', borderRadius: '8px', marginBottom: '16px', border: '1px solid #e2e8f0' }}>
+                                <p style={{ fontWeight: '600' }}>{i + 1}. {q.question_text}</p>
+                                {['A', 'B', 'C', 'D'].map((letter) => {
+                                    const key = `option_${letter.toLowerCase()}`;
+                                    return (
+                                        <label key={letter} style={{ display: 'block', margin: '8px 0', cursor: 'pointer' }}>
+                                            <input
+                                                type="radio"
+                                                name={`q-${q.question_id}`}
+                                                value={letter}
+                                                checked={answers[q.question_id] === letter}
+                                                onChange={() => setAnswers({ ...answers, [q.question_id]: letter })}
+                                                required
+                                                style={{ marginRight: '8px' }}
+                                            />
+                                            {letter}) {q[key]}
+                                        </label>
+                                    );
+                                })}
+                            </div>
+                        ))}
+                        <button type="submit" style={btnStyle}>Submit examination</button>
                     </form>
                 )}
             </div>
         </div>
     );
 };
+
+const btnStyle = { padding: '10px 24px', background: '#1e3a8a', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' };
 
 export default TakeExam;

@@ -1,0 +1,19 @@
+ERD (text) for APEKI TUMBA OEMS
+
+Entities:
+- users(user_id PK, name, email UNIQUE, password, role)
+- teachers(teacher_id PK, user_id FK->users.user_id UNIQUE, department)
+- students(student_id PK, user_id FK->users.user_id UNIQUE, reg_number UNIQUE, class_level)
+- courses(course_id PK, course_code UNIQUE, course_name, teacher_id FK->teachers.teacher_id NULL)
+- examinations(exam_id PK, course_id FK->courses.course_id, title, duration_minutes, created_by FK->teachers.teacher_id NULL)
+- questions(question_id PK, exam_id FK->examinations.exam_id, question_text, option_a..option_d, correct_option ENUM(A,B,C,D))
+- results(result_id PK, student_id FK->students.student_id, exam_id FK->examinations.exam_id, score, grade, submitted_at, UNIQUE(student_id, exam_id))
+
+Relationships:
+users(1)-teachers(1) and users(1)-students(1)
+teachers(1)-courses(N)
+courses(1)-examinations(N)
+examinations(1)-questions(N)
+students(1)-results(N)
+examinations(1)-results(N)
+

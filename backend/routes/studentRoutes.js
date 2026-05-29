@@ -3,12 +3,12 @@ const router = express.Router();
 const studentController = require('../controllers/studentController');
 const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
 
-// Zose zirinzwe na JWT, kandi Admin na Teacher ni bo bazemerewe (Gusoma)
 router.use(verifyToken);
+router.use(authorizeRoles('admin'));
 
-router.post('/', authorizeRoles('admin'), studentController.registerStudent);
-router.get('/', authorizeRoles('admin', 'teacher'), studentController.getAllStudents);
-router.put('/:id', authorizeRoles('admin'), studentController.updateStudent);
-router.delete('/:id', authorizeRoles('admin'), studentController.deleteStudent);
+router.post('/', studentController.registerStudent);
+router.get('/', studentController.getAllStudents);
+router.put('/:id', studentController.updateStudent);
+router.delete('/:id', studentController.deleteStudent);
 
 module.exports = router;

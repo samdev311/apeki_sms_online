@@ -1,100 +1,110 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import api from '../api/client';
+import AppSidebar from '../components/AppSidebar';
 
 const TeacherManagement = () => {
-    const navigate = useNavigate();
-    const [teachers, setTeachers] = useState([
-        { id: 1, name: 'Jean de Dieu Tumukunde', email: 'jaddo@apekitumba.rw', course: 'Web Programming' },
-        { id: 2, name: 'Marie Claire Uwera', email: 'claire@apekitumba.rw', course: 'Database Systems' }
-    ]);
+    const [teachers, setTeachers] = useState([]);
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
-    const [course, setCourse] = useState('');
+    const [password, setPassword] = useState('');
+    const [department, setDepartment] = useState('');
     const [editingId, setEditingId] = useState(null);
     const [message, setMessage] = useState('');
 
-    const handleSaveTeacher = (e) => {
-        e.preventDefault();
-        
-        if (editingId) {
-            setTeachers(teachers.map(t => t.id === editingId ? { ...t, name, email, course } : t));
-            setMessage('📝 Amakuru y\'umwarimu avuguruwe neza!');
-            setEditingId(null);
-        } else {
-            const newTeacher = { id: teachers.length + 1, name, email, course };
-            setTeachers([...teachers, newTeacher]);
-            setMessage('👨‍🏫 Umwarimu mushya yanditswe neza!');
+    const fetchTeachers = async () => {
+        try {
+            const { data } = await api.get('/teachers');
+            setTeachers(data);
+        } catch {
+            setMessage('Failed to load teachers.');
         }
+    };
+
+    useEffect(() => {
+        fetchTeachers();
+    }, []);
+
+    const resetForm = () => {
         setName('');
         setEmail('');
-        setCourse('');
+        setPassword('');
+        setDepartment('');
+        setEditingId(null);
     };
 
-    const handleEdit = (teacher) => {
-        setEditingId(teacher.id);
-        setName(teacher.name);
-        setEmail(teacher.email);
-        setCourse(teacher.course);
+    const handleSave = async (e) => {
+        e.preventDefault();
+        try {
+            if (editingId) {
+                await api.put(`/teachers/${editingId}`, { name, email, department });
+                setMessage('Teacher updated.');
+            } else {
+                await api.post('/teachers', { name, email, password, department });
+                setMessage('Teacher registered.');
+            }
+            resetForm();
+            fetchTeachers();
+        } catch (err) {
+            setMessage(err.response?.data?.message || 'Save failed.');
+        }
+        setTimeout(() => setMessage(''), 4000);
     };
 
-    const handleDelete = (id) => {
-        if (window.confirm('Ese urashaka gusiba uyu mwarimu?')) {
-            setTeachers(teachers.filter(t => t.id !== id));
-            setMessage('🗑️ Umwarimu yasibwe neza!');
+    const handleEdit = (t) => {
+        setEditingId(t.teacher_id);
+        setName(t.name);
+        setEmail(t.email);
+        setDepartment(t.department);
+    };
+
+    const handleDelete = async (id) => {
+        if (!window.confirm('Delete this teacher?')) return;
+        try {
+            await api.delete(`/teachers/${id}`);
+            setMessage('Teacher deleted.');
+            fetchTeachers();
+        } catch {
+            setMessage('Delete failed.');
         }
     };
 
     return (
-        <div style={{ display: 'flex', minHeight: '100vh', fontFamily: 'Arial, sans-serif', backgroundColor: '#f3f4f6' }}>
-            {/* Sidebar */}
-            <div style={{ width: '260px', backgroundColor: '#1e3a8a', color: '#fff', padding: '25px 20px' }}>
-                <h3 style={{ textAlign: 'center', marginBottom: '30px' }}>APEKI TUMBA</h3>
-                <ul style={{ listStyle: 'none', padding: 0 }}>
-                    <li onClick={() => navigate('/dashboard')} style={{ padding: '12px', cursor: 'pointer', borderRadius: '4px', marginBottom: '10px' }}>📊 Dashboard Overview</li>
-                    <li onClick={() => navigate('/students')} style={{ padding: '12px', cursor: 'pointer', borderRadius: '4px', marginBottom: '10px' }}>👨‍🎓 Student Management</li>
-                    <li style={{ padding: '12px', cursor: 'pointer', backgroundColor: '#3b82f6', borderRadius: '4px', marginBottom: '10px', fontWeight: 'bold' }}>👨‍🏫 Teacher Management</li>
-                    <li onClick={() => navigate('/courses')} style={{ padding: '12px', cursor: 'pointer', borderRadius: '4px', marginBottom: '10px' }}>📚 Course Management</li>
-                    <li onClick={() => navigate('/exams')} style={{ padding: '12px', cursor: 'pointer', borderRadius: '4px', marginBottom: '10px' }}>📝 Manage Exams</li>
-                    <li onClick={() => navigate('/reports')} style={{ padding: '12px', cursor: 'pointer', borderRadius: '4px', marginBottom: '10px' }}>📈 Exam Reports</li>
-                </ul>
-            </div>
-
-            {/* Content */}
+        <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f8fafc', fontFamily: 'Segoe UI, sans-serif' }}>
+            <AppSidebar active="/teachers" />
             <div style={{ flex: 1, padding: '40px' }}>
-                <h2>👨‍🏫 Teacher Management Page</h2>
-                {message && <div style={{ backgroundColor: '#d1fae5', color: '#065f46', padding: '12px', borderRadius: '6px', marginBottom: '20px' }}>{message}</div>}
+                <h2 style={{ marginTop: 0 }}>Teacher Management</h2>
+                {message && <div style={{ background: '#ecfdf5', color: '#065f46', padding: '12px', borderRadius: '8px', marginBottom: '20px' }}>{message}</div>}
 
-                <div style={{ background: '#fff', padding: '25px', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', marginBottom: '30px' }}>
-                    <h4>{editingId ? '📝 Edit Teacher Information' : '➕ Register New Teacher'}</h4>
-                    <form onSubmit={handleSaveTeacher} style={{ display: 'flex', gap: '15px', flexWrap: 'wrap' }}>
-                        <input type="text" placeholder="Teacher Full Name" value={name} onChange={(e) => setName(e.target.value)} required style={{ padding: '10px', borderRadius: '4px', border: '1px solid #d1d5db', flex: '1' }} />
-                        <input type="email" placeholder="Email Address" value={email} onChange={(e) => setEmail(e.target.value)} required style={{ padding: '10px', borderRadius: '4px', border: '1px solid #d1d5db', flex: '1' }} />
-                        <input type="text" placeholder="Department / Course" value={course} onChange={(e) => setCourse(e.target.value)} required style={{ padding: '10px', borderRadius: '4px', border: '1px solid #d1d5db', flex: '1' }} />
-                        <button type="submit" style={{ padding: '10px 25px', backgroundColor: editingId ? '#3b82f6' : '#10b981', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>
-                            {editingId ? 'Update Teacher' : 'Add Teacher'}
-                        </button>
+                <div style={{ background: '#fff', padding: '24px', borderRadius: '12px', marginBottom: '24px', border: '1px solid #e2e8f0' }}>
+                    <form onSubmit={handleSave} style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                        <input type="text" placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} required style={inputStyle} />
+                        <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required style={inputStyle} />
+                        {!editingId && <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required style={inputStyle} />}
+                        <input type="text" placeholder="Department" value={department} onChange={(e) => setDepartment(e.target.value)} required style={inputStyle} />
+                        <button type="submit" style={btnStyle}>{editingId ? 'Update' : 'Register'}</button>
+                        {editingId && <button type="button" onClick={resetForm} style={{ ...btnStyle, background: '#64748b' }}>Cancel</button>}
                     </form>
                 </div>
 
-                <div style={{ background: '#fff', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                <div style={{ background: '#fff', borderRadius: '12px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                         <thead>
-                            <tr style={{ backgroundColor: '#f3f4f6' }}>
-                                <th style={{ padding: '15px' }}>Name</th>
-                                <th style={{ padding: '15px' }}>Email</th>
-                                <th style={{ padding: '15px' }}>Course Assigned</th>
-                                <th style={{ padding: '15px' }}>Actions</th>
+                            <tr style={{ background: '#f8fafc' }}>
+                                <th style={thStyle}>Name</th>
+                                <th style={thStyle}>Email</th>
+                                <th style={thStyle}>Department</th>
+                                <th style={thStyle}>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {teachers.map(teacher => (
-                                <tr key={teacher.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
-                                    <td style={{ padding: '15px', fontWeight: 'bold' }}>{teacher.name}</td>
-                                    <td style={{ padding: '15px' }}>{teacher.email}</td>
-                                    <td style={{ padding: '15px' }}><span style={{ backgroundColor: '#f0fdf4', color: '#16a34a', padding: '4px 10px', borderRadius: '12px', fontSize: '13px' }}>{teacher.course}</span></td>
-                                    <td style={{ padding: '15px', display: 'flex', gap: '10px' }}>
-                                        <button onClick={() => handleEdit(teacher)} style={{ padding: '6px 12px', backgroundColor: '#3b82f6', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '13px' }}>✏️ Edit</button>
-                                        <button onClick={() => handleDelete(teacher.id)} style={{ padding: '6px 12px', backgroundColor: '#ef4444', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '13px' }}>🗑️ Delete</button>
+                            {teachers.map((t) => (
+                                <tr key={t.teacher_id} style={{ borderTop: '1px solid #f1f5f9' }}>
+                                    <td style={tdStyle}>{t.name}</td>
+                                    <td style={tdStyle}>{t.email}</td>
+                                    <td style={tdStyle}>{t.department}</td>
+                                    <td style={tdStyle}>
+                                        <button type="button" onClick={() => handleEdit(t)} style={actionBtn}>Edit</button>
+                                        <button type="button" onClick={() => handleDelete(t.teacher_id)} style={{ ...actionBtn, color: '#ef4444' }}>Delete</button>
                                     </td>
                                 </tr>
                             ))}
@@ -105,5 +115,11 @@ const TeacherManagement = () => {
         </div>
     );
 };
+
+const inputStyle = { padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', minWidth: '160px', flex: '1' };
+const btnStyle = { padding: '10px 20px', background: '#10b981', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' };
+const thStyle = { padding: '14px 16px', textAlign: 'left', fontSize: '13px', color: '#64748b' };
+const tdStyle = { padding: '14px 16px', fontSize: '14px' };
+const actionBtn = { marginRight: '8px', padding: '6px 12px', border: 'none', background: '#eff6ff', color: '#2563eb', borderRadius: '6px', cursor: 'pointer' };
 
 export default TeacherManagement;

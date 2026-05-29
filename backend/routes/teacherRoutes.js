@@ -3,7 +3,6 @@ const router = express.Router();
 const teacherController = require('../controllers/teacherController');
 const { verifyToken, authorizeRoles } = require('../middleware/authMiddleware');
 
-// Admin ni we ufite uburenganzira bwose kuri module y'abarimu
 router.use(verifyToken);
 router.use(authorizeRoles('admin'));
 

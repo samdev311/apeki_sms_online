@@ -1,38 +1,42 @@
+require('dotenv').config();
+
 const express = require('express');
 const cors = require('cors');
-const dotenv = require('dotenv');
+
+require('./config/db');
 
 const authRoutes = require('./routes/authRoutes');
 const studentRoutes = require('./routes/studentRoutes');
 const teacherRoutes = require('./routes/teacherRoutes');
-const courseRoutes = require('./routes/courseRoutes'); // <-- Nshya
-const examRoutes = require('./routes/examRoutes');     // <-- Nshya
-const resultRoutes = require('./routes/resultRoutes'); // <-- Nshya
+const courseRoutes = require('./routes/courseRoutes');
+const examRoutes = require('./routes/examRoutes');
+const resultRoutes = require('./routes/resultRoutes');
 
-dotenv.config();
 const app = express();
 
-app.use(cors());
+app.use(cors({
+    origin: ['http://localhost:3000', 'http://localhost:5173'],
+    credentials: true
+}));
 app.use(express.json());
 
-// API Endpoints
+app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', database: process.env.DB_NAME || 'apeki_tumba_oems_db' });
+});
+
 app.use('/api/auth', authRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/teachers', teacherRoutes);
-app.use('/api/courses', courseRoutes);  // <-- Nshya
-app.use('/api/exams', examRoutes);      // <-- Nshya
-app.use('/api/results', resultRoutes);  // <-- Nshya
+app.use('/api/courses', courseRoutes);
+app.use('/api/exams', examRoutes);
+app.use('/api/results', resultRoutes);
 
-app.get('/', (req, res) => {
-    res.send('🚀 APEKI TUMBA OEMS API is fully functional!');
-});
-
-app.use((err, req, res, next) => {
-    console.error(err.stack);
-    res.status(500).json({ message: 'Internal Server Error!', error: err.message });
+app.use((err, _req, res, _next) => {
+    console.error(err);
+    res.status(500).json({ message: 'Internal server error', error: err.message });
 });
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-    console.log(`📡 Server running seamlessly on port ${PORT}...`);
+    console.log(`🚀 Backend running on http://localhost:${PORT}`);
 });

@@ -22,6 +22,11 @@ exports.getExamReports = async (req, res) => {
 // INDIVIDUAL STUDENT RESULT SLIP
 exports.getStudentResultSlip = async (req, res) => {
     const { studentId } = req.params;
+
+    if (req.user.role === 'student' && String(req.user.student_id) !== String(studentId)) {
+        return res.status(403).json({ message: 'Forbidden: You can only view your own results!' });
+    }
+
     try {
         const [slip] = await db.query(`
             SELECT e.title AS exam_title, c.course_name, r.score, r.grade, r.submitted_at

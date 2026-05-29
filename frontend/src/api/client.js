@@ -7,7 +7,7 @@ const api = axios.create({
 
 const isAuthPage = () => {
   const path = window.location.pathname;
-  return path.startsWith('/login') || path.startsWith('/signup');
+  return path === '/login' || path === '/signup';
 };
 
 api.interceptors.request.use((config) => {
@@ -19,10 +19,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    const isLoginRequest = err.config?.url?.includes('/auth/login');
-    const isSignupRequest = err.config?.url?.includes('/auth/signup');
+    const isAuthRequest = err.config?.url?.includes('/auth/login') || err.config?.url?.includes('/auth/register');
 
-    if (err.response?.status === 401 && !isLoginRequest && !isSignupRequest) {
+    if (err.response?.status === 401 && !isAuthRequest) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       if (!isAuthPage()) {

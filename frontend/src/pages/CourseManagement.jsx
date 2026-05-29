@@ -1,87 +1,122 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import api from '../api/client';
+import AppSidebar from '../components/AppSidebar';
 
 const CourseManagement = () => {
-    const navigate = useNavigate();
-    const [courses, setCourses] = useState([
-        { id: 1, title: 'Web Programming', code: 'WD-01', teacher: 'Jean de Dieu Tumukunde' },
-        { id: 2, title: 'Database Systems', code: 'DB-02', teacher: 'Marie Claire Uwera' }
-    ]);
-    const [title, setTitle] = useState('');
-    const [code, setCode] = useState('');
-    const [assignedTeacher, setAssignedTeacher] = useState('');
+    const [courses, setCourses] = useState([]);
+    const [teachers, setTeachers] = useState([]);
+    const [course_code, setCourseCode] = useState('');
+    const [course_name, setCourseName] = useState('');
+    const [teacher_id, setTeacherId] = useState('');
+    const [editingId, setEditingId] = useState(null);
     const [message, setMessage] = useState('');
 
-    const handleAddCourse = (e) => {
-        e.preventDefault();
-        const newCourse = {
-            id: courses.length + 1,
-            title,
-            code,
-            teacher: assignedTeacher || 'Not Assigned'
-        };
-        setCourses([...courses, newCourse]);
-        setMessage('📚 Isomo rishya ryamaze kwandikwa neza!');
-        setTitle('');
-        setCode('');
-        setAssignedTeacher('');
+    const fetchData = async () => {
+        try {
+            const [coursesRes, teachersRes] = await Promise.all([
+                api.get('/courses'),
+                api.get('/teachers'),
+            ]);
+            setCourses(coursesRes.data);
+            setTeachers(teachersRes.data);
+        } catch {
+            setMessage('Failed to load courses or teachers.');
+        }
     };
 
-    const handleDelete = (id) => {
-        if (window.confirm('Ese urashaka gusiba iri somo?')) {
-            setCourses(courses.filter(c => c.id !== id));
-            setMessage('🗑️ Isomo ryasibwe neza!');
+    useEffect(() => {
+        fetchData();
+    }, []);
+
+    const resetForm = () => {
+        setCourseCode('');
+        setCourseName('');
+        setTeacherId('');
+        setEditingId(null);
+    };
+
+    const handleSave = async (e) => {
+        e.preventDefault();
+        const payload = {
+            course_code,
+            course_name,
+            teacher_id: teacher_id ? Number(teacher_id) : null,
+        };
+        try {
+            if (editingId) {
+                await api.put(`/courses/${editingId}`, payload);
+                setMessage('Course updated.');
+            } else {
+                await api.post('/courses', payload);
+                setMessage('Course added.');
+            }
+            resetForm();
+            fetchData();
+        } catch (err) {
+            setMessage(err.response?.data?.message || 'Save failed.');
+        }
+        setTimeout(() => setMessage(''), 4000);
+    };
+
+    const handleEdit = (c) => {
+        setEditingId(c.course_id);
+        setCourseCode(c.course_code);
+        setCourseName(c.course_name);
+        setTeacherId(c.teacher_id || '');
+    };
+
+    const handleDelete = async (id) => {
+        if (!window.confirm('Delete this course?')) return;
+        try {
+            await api.delete(`/courses/${id}`);
+            setMessage('Course deleted.');
+            fetchData();
+        } catch {
+            setMessage('Delete failed.');
         }
     };
 
     return (
-        <div style={{ display: 'flex', minHeight: '100vh', fontFamily: 'Arial, sans-serif', backgroundColor: '#f3f4f6' }}>
-            {/* Sidebar */}
-            <div style={{ width: '260px', backgroundColor: '#1e3a8a', color: '#fff', padding: '25px 20px' }}>
-                <h3 style={{ textAlign: 'center', marginBottom: '30px' }}>APEKI TUMBA</h3>
-                <ul style={{ listStyle: 'none', padding: 0 }}>
-                    <li onClick={() => navigate('/dashboard')} style={{ padding: '12px', cursor: 'pointer', borderRadius: '4px', marginBottom: '10px' }}>📊 Dashboard Overview</li>
-                    <li onClick={() => navigate('/students')} style={{ padding: '12px', cursor: 'pointer', borderRadius: '4px', marginBottom: '10px' }}>👨‍🎓 Student Management</li>
-                    <li onClick={() => navigate('/teachers')} style={{ padding: '12px', cursor: 'pointer', borderRadius: '4px', marginBottom: '10px' }}>👨‍🏫 Teacher Management</li>
-                    <li style={{ padding: '12px', cursor: 'pointer', backgroundColor: '#3b82f6', borderRadius: '4px', marginBottom: '10px', fontWeight: 'bold' }}>📚 Course Management</li>
-                    <li onClick={() => navigate('/exams')} style={{ padding: '12px', cursor: 'pointer', borderRadius: '4px', marginBottom: '10px' }}>📝 Manage Exams</li>
-                    <li onClick={() => navigate('/reports')} style={{ padding: '12px', cursor: 'pointer', borderRadius: '4px', marginBottom: '10px' }}>📈 Exam Reports</li>
-                </ul>
-            </div>
-
-            {/* Content */}
+        <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f8fafc', fontFamily: 'Segoe UI, sans-serif' }}>
+            <AppSidebar active="/courses" />
             <div style={{ flex: 1, padding: '40px' }}>
-                <h2>📚 Course Management Module</h2>
-                {message && <div style={{ backgroundColor: '#d1fae5', color: '#065f46', padding: '12px', borderRadius: '6px', marginBottom: '20px' }}>{message}</div>}
+                <h2 style={{ marginTop: 0 }}>Course Management</h2>
+                {message && <div style={{ background: '#ecfdf5', color: '#065f46', padding: '12px', borderRadius: '8px', marginBottom: '20px' }}>{message}</div>}
 
-                <div style={{ background: '#fff', padding: '25px', borderRadius: '8px', marginBottom: '30px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-                    <h4>Add New Course & Assign Teacher</h4>
-                    <form onSubmit={handleAddCourse} style={{ display: 'flex', gap: '15px', flexWrap: 'wrap' }}>
-                        <input type="text" placeholder="Course Title" value={title} onChange={(e) => setTitle(e.target.value)} required style={{ padding: '10px', borderRadius: '4px', border: '1px solid #d1d5db', flex: 2 }} />
-                        <input type="text" placeholder="Course Code" value={code} onChange={(e) => setCode(e.target.value)} required style={{ padding: '10px', borderRadius: '4px', border: '1px solid #d1d5db', flex: 1 }} />
-                        <input type="text" placeholder="Teacher Name" value={assignedTeacher} onChange={(e) => setAssignedTeacher(e.target.value)} required style={{ padding: '10px', borderRadius: '4px', border: '1px solid #d1d5db', flex: 2 }} />
-                        <button type="submit" style={{ padding: '10px 25px', backgroundColor: '#10b981', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>Save Course</button>
+                <div style={{ background: '#fff', padding: '24px', borderRadius: '12px', marginBottom: '24px', border: '1px solid #e2e8f0' }}>
+                    <form onSubmit={handleSave} style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                        <input type="text" placeholder="Course code" value={course_code} onChange={(e) => setCourseCode(e.target.value)} required style={inputStyle} />
+                        <input type="text" placeholder="Course name" value={course_name} onChange={(e) => setCourseName(e.target.value)} required style={inputStyle} />
+                        <select value={teacher_id} onChange={(e) => setTeacherId(e.target.value)} style={inputStyle}>
+                            <option value="">— Assign teacher —</option>
+                            {teachers.map((t) => (
+                                <option key={t.teacher_id} value={t.teacher_id}>{t.name} ({t.department})</option>
+                            ))}
+                        </select>
+                        <button type="submit" style={btnStyle}>{editingId ? 'Update' : 'Save'}</button>
+                        {editingId && <button type="button" onClick={resetForm} style={{ ...btnStyle, background: '#64748b' }}>Cancel</button>}
                     </form>
                 </div>
 
-                <div style={{ background: '#fff', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                <div style={{ background: '#fff', borderRadius: '12px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                         <thead>
-                            <tr style={{ backgroundColor: '#f3f4f6' }}>
-                                <th style={{ padding: '15px' }}>Code</th>
-                                <th style={{ padding: '15px' }}>Course Title</th>
-                                <th style={{ padding: '15px' }}>Assigned Teacher</th>
-                                <th style={{ padding: '15px' }}>Action</th>
+                            <tr style={{ background: '#f8fafc' }}>
+                                <th style={thStyle}>Code</th>
+                                <th style={thStyle}>Name</th>
+                                <th style={thStyle}>Teacher</th>
+                                <th style={thStyle}>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {courses.map(c => (
-                                <tr key={c.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
-                                    <td style={{ padding: '15px', fontWeight: 'bold', color: '#2563eb' }}>{c.code}</td>
-                                    <td style={{ padding: '15px' }}>{c.title}</td>
-                                    <td style={{ padding: '15px', color: '#4b5563' }}>👨‍🏫 {c.teacher}</td>
-                                    <td style={{ padding: '15px' }}>
-                                        <button onClick={() => handleDelete(c.id)} style={{ padding: '6px 12px', backgroundColor: '#ef4444', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '13px' }}>🗑️ Delete</button>
+                            {courses.map((c) => (
+                                <tr key={c.course_id} style={{ borderTop: '1px solid #f1f5f9' }}>
+                                    <td style={tdStyle}>{c.course_code}</td>
+                                    <td style={tdStyle}>{c.course_name}</td>
+                                    <td style={tdStyle}>{c.teacher_name || '—'}</td>
+                                    <td style={tdStyle}>
+                                        <button type="button" onClick={() => handleEdit(c)} style={actionBtn}>Edit</button>
+                                        <button type="button" onClick={() => handleDelete(c.course_id)} style={{ ...actionBtn, color: '#ef4444' }}>Delete</button>
                                     </td>
                                 </tr>
                             ))}
@@ -92,5 +127,11 @@ const CourseManagement = () => {
         </div>
     );
 };
+
+const inputStyle = { padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', minWidth: '160px', flex: '1' };
+const btnStyle = { padding: '10px 20px', background: '#10b981', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600' };
+const thStyle = { padding: '14px 16px', textAlign: 'left', fontSize: '13px', color: '#64748b' };
+const tdStyle = { padding: '14px 16px', fontSize: '14px' };
+const actionBtn = { marginRight: '8px', padding: '6px 12px', border: 'none', background: '#eff6ff', color: '#2563eb', borderRadius: '6px', cursor: 'pointer' };
 
 export default CourseManagement;
